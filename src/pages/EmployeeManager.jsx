@@ -13,6 +13,7 @@ const EmployeeManager = () => {
 
   const [employees, setEmployees] = useState([]);
   const [editId, setEditId] = useState(null);
+  const [message, setMessage] = useState('');
 
   const apiUrl = 'http://localhost:9090/api/employees'; // Adjust if needed
 
@@ -21,9 +22,17 @@ const EmployeeManager = () => {
   }, []);
 
   const fetchEmployees = async () => {
-    const res = await fetch(apiUrl);
-    const data = await res.json();
-    setEmployees(data);
+    try {
+      const res = await fetch(apiUrl);
+      if (!res.ok) throw new Error('Failed to load employees');
+      const data = await res.json();
+      setEmployees(Array.isArray(data) ? data : []);
+      setMessage('');
+    } catch (error) {
+      console.error('Employee service unavailable:', error);
+      setEmployees([]);
+      setMessage('Employee service is not available. Showing frontend-only mode.');
+    }
   };
 
   const handleChange = (e) => {
@@ -37,24 +46,20 @@ const EmployeeManager = () => {
     const method = editId ? 'PUT' : 'POST';
     const url = editId ? `${apiUrl}/${editId}` : apiUrl;
 
-    const res = await fetch(url, {
-      method,
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(form)
-    });
-
-    if (res.ok) {
-      await fetchEmployees();
-      setForm({
-        name: '',
-        tell: '',
-        sex: '',
-        year: '',
-        res_name: '',
-        res_tell: '',
-        reg_date: ''
+    try {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form)
       });
-      setEditId(null);
+
+      if (!res.ok) throw new Error('Failed to save employee');
+
+      await fetchEmployees();
+      resetForm();
+    } catch (error) {
+      console.error('Employee save failed:', error);
+      setMessage('Could not save employee because the employee service is not available.');
     }
   };
 
@@ -63,9 +68,28 @@ const EmployeeManager = () => {
     setEditId(emp.emp_no);
   };
 
+  const resetForm = () => {
+    setForm({
+      name: '',
+      tell: '',
+      sex: '',
+      year: '',
+      res_name: '',
+      res_tell: '',
+      reg_date: ''
+    });
+    setEditId(null);
+  };
+
   const handleDelete = async (id) => {
-    await fetch(`${apiUrl}/${id}`, { method: 'DELETE' });
-    fetchEmployees();
+    try {
+      const res = await fetch(`${apiUrl}/${id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error('Failed to delete employee');
+      fetchEmployees();
+    } catch (error) {
+      console.error('Employee delete failed:', error);
+      setMessage('Could not delete employee because the employee service is not available.');
+    }
   };
 
   return (
@@ -87,6 +111,7 @@ const EmployeeManager = () => {
       </form>
 
       <h3 className="text-lg font-semibold mb-2">Employee List</h3>
+      {message && <p className="mb-4 text-red-500">{message}</p>}
       <table className="w-full border">
         <thead>
           <tr className="bg-gray-200">
@@ -100,20 +125,28 @@ const EmployeeManager = () => {
           </tr>
         </thead>
         <tbody>
-          {employees.map(emp => (
-            <tr key={emp.emp_no}>
-              <td className="border px-2">{emp.emp_no}</td>
-              <td className="border px-2">{emp.name}</td>
-              <td className="border px-2">{emp.tell}</td>
-              <td className="border px-2">{emp.sex}</td>
-              <td className="border px-2">{emp.year}</td>
-              <td className="border px-2">{emp.reg_date}</td>
-              <td className="border px-2 space-x-2">
-                <button onClick={() => handleEdit(emp)} className="bg-yellow-400 px-2 py-1 rounded">Edit</button>
-                <button onClick={() => handleDelete(emp.emp_no)} className="bg-red-500 text-white px-2 py-1 rounded">Delete</button>
+          {employees.length === 0 ? (
+            <tr>
+              <td colSpan="7" className="border px-2 py-2 text-center text-gray-500">
+                No employees available.
               </td>
             </tr>
-          ))}
+          ) : (
+            employees.map(emp => (
+              <tr key={emp.emp_no}>
+                <td className="border px-2">{emp.emp_no}</td>
+                <td className="border px-2">{emp.name}</td>
+                <td className="border px-2">{emp.tell}</td>
+                <td className="border px-2">{emp.sex}</td>
+                <td className="border px-2">{emp.year}</td>
+                <td className="border px-2">{emp.reg_date}</td>
+                <td className="border px-2 space-x-2">
+                  <button onClick={() => handleEdit(emp)} className="bg-yellow-400 px-2 py-1 rounded">Edit</button>
+                  <button onClick={() => handleDelete(emp.emp_no)} className="bg-red-500 text-white px-2 py-1 rounded">Delete</button>
+                </td>
+              </tr>
+            ))
+          )}
         </tbody>
       </table>
     </div>
